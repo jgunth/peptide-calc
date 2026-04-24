@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Peptide Calc">
+<title>Peptide Dose Calculator</title>
+<link rel="manifest" href="data:application/json,{
+  %22name%22:%22Peptide Dose Calculator%22,
+  %22short_name%22:%22Peptide Calc%22,
+  %22start_url%22:%22.%22,
+  %22display%22:%22standalone%22,
+  %22background_color%22:%22%230f0f0f%22,
+  %22theme_color%22:%22%230f0f0f%22,
+  %22icons%22:[{%22src%22:%22icon.png%22,%22sizes%22:%22192x192%22,%22type%22:%22image/png%22}]
+}">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f0f; --surface: #1a1a1a; --card: #222;
+    --border: #2e2e2e; --accent: #4f8ef7; --accent-dim: #1a2d4f;
+    --text: #f0f0f0; --muted: #888; --subtle: #555;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; display: flex; justify-content: center;
+  }
+  .app {
+    width: 100%; max-width: 420px;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  .header {
+    padding: max(52px, env(safe-area-inset-top, 52px)) 24px 20px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .header-eyebrow { font-size: 11px; font-weight: 500; color: var(--accent); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+  .header-title { font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+  .header-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .scroll { flex: 1; overflow-y: auto; padding: 24px 20px 60px; }
+  .section-label { font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 12px; }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .preset-btn {
+    padding: 8px 16px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 14px; font-weight: 500;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: all .15s;
+  }
+  .preset-btn.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+  .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+  .num-input { background: var(--card); border-radius: 14px; border: 0.5px solid var(--border); padding: 14px 16px; }
+  .num-input label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .num-input-row { display: flex; align-items: baseline; gap: 4px; }
+  .num-input input {
+    background: transparent; border: none; outline: none;
+    font-size: 22px; font-weight: 600; color: var(--text);
+    width: 100%; -moz-appearance: textfield; font-family: inherit;
+  }
+  .num-input input::-webkit-outer-spin-button,
+  .num-input input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .num-input .unit { font-size: 13px; color: var(--subtle); flex-shrink: 0; }
+  .slider-card { background: var(--card); border-radius: 16px; border: 0.5px solid var(--border); padding: 20px 20px 18px; margin-bottom: 24px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+  .slider-label { font-size: 13px; color: var(--muted); }
+  .slider-val { font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
+  .slider-val span { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+  input[type=range] {
+    width: 100%; -webkit-appearance: none; appearance: none;
+    height: 4px; border-radius: 2px; background: var(--border); outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px;
+    border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-dim);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); border: none; box-shadow: 0 0 0 4px var(--accent-dim);
+  }
+  .slider-ends { display: flex; justify-content: space-between; margin-top: 8px; }
+  .slider-ends span { font-size: 11px; color: var(--subtle); }
+  .results { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+  .result-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 14px; padding: 14px 12px; text-align: center; }
+  .result-card.accent { background: var(--accent-dim); border-color: var(--accent); }
+  .r-label { font-size: 10px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .accent .r-label { color: var(--accent); }
+  .r-value { font-size: 18px; font-weight: 600; }
+  .accent .r-value { color: var(--accent); }
+  .r-unit { font-size: 11px; color: var(--subtle); margin-top: 2px; }
+  .accent .r-unit { color: var(--accent); opacity: .8; }
+  .ref-table-wrap { background: var(--card); border-radius: 16px; border: 0.5px solid var(--border); overflow: hidden; }
+  .ref-head { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 10px 16px; border-bottom: 0.5px solid var(--border); }
+  .ref-head span { font-size: 11px; font-weight: 500; color: var(--subtle); text-transform: uppercase; letter-spacing: .06em; }
+  .ref-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    padding: 12px 16px; border-bottom: 0.5px solid var(--border);
+    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .1s;
+  }
+  .ref-row:last-child { border-bottom: none; }
+  .ref-row.active { background: var(--accent-dim); }
+  .ref-row span { font-size: 14px; color: var(--muted); }
+  .ref-row .primary { color: var(--text); }
+  .ref-row.active span { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-eyebrow">Peptide Toolkit</div>
+    <div class="header-title">Dose Calculator</div>
+    <div class="header-sub">mg vial → units → your actual dose</div>
+  </div>
+
+  <div class="scroll">
+    <div class="section-label">Vial size</div>
+    <div class="presets" id="presets"></div>
+
+    <div class="input-grid">
+      <div class="num-input">
+        <label>Peptide vial</label>
+        <div class="num-input-row">
+          <input type="number" id="vial" value="10" min="0.1" step="0.5">
+          <span class="unit">mg</span>
+        </div>
+      </div>
+      <div class="num-input">
+        <label>Bac. water added</label>
+        <div class="num-input-row">
+          <input type="number" id="bac" value="2" min="0.1" step="0.5">
+          <span class="unit">mL</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="slider-card">
+      <div class="slider-header">
+        <span class="slider-label">Units to inject</span>
+        <div class="slider-val" id="slider-val">20<span>u</span></div>
+      </div>
+      <input type="range" id="units" min="1" max="100" step="1" value="20">
+      <div class="slider-ends"><span>1 u</span><span>100 u</span></div>
+    </div>
+
+    <div class="results">
+      <div class="result-card">
+        <div class="r-label">Concentration</div>
+        <div class="r-value" id="res-conc">5.00</div>
+        <div class="r-unit">mg/mL</div>
+      </div>
+      <div class="result-card">
+        <div class="r-label">Volume drawn</div>
+        <div class="r-value" id="res-vol">0.20</div>
+        <div class="r-unit">mL</div>
+      </div>
+      <div class="result-card accent">
+        <div class="r-label">Your dose</div>
+        <div class="r-value" id="res-dose">1.00</div>
+        <div class="r-unit">mg</div>
+      </div>
+    </div>
+
+    <div class="section-label">Quick reference</div>
+    <div class="ref-table-wrap">
+      <div class="ref-head">
+        <span>Units</span><span>Volume</span><span>Dose</span>
+      </div>
+      <div id="ref-body"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRESETS = [5,10,20,30,50];
+const REF_UNITS = [5,10,15,20,25,30,40,50,60,70,80,100];
+const vialEl = document.getElementById('vial');
+const bacEl = document.getElementById('bac');
+const sliderEl = document.getElementById('units');
+const sliderVal = document.getElementById('slider-val');
+const resConc = document.getElementById('res-conc');
+const resVol = document.getElementById('res-vol');
+const resDose = document.getElementById('res-dose');
+const refBody = document.getElementById('ref-body');
+const presetsEl = document.getElementById('presets');
+
+let activePreset = 10;
+
+PRESETS.forEach(p => {
+  const btn = document.createElement('button');
+  btn.className = 'preset-btn' + (p === activePreset ? ' active' : '');
+  btn.textContent = p + ' mg';
+  btn.addEventListener('click', () => {
+    activePreset = p;
+    vialEl.value = p;
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    update();
+  });
+  presetsEl.appendChild(btn);
+});
+
+function fmt(d) { return d >= 1 ? d.toFixed(2) : d.toFixed(3); }
+
+function update() {
+  const mg = parseFloat(vialEl.value) || 0;
+  const ml = parseFloat(bacEl.value) || 0;
+  const u = parseInt(sliderEl.value);
+  sliderVal.innerHTML = u + '<span>u</span>';
+  const conc = (mg > 0 && ml > 0) ? mg / ml : 0;
+  const vol = u * 0.01;
+  const dose = conc * vol;
+  resConc.textContent = conc > 0 ? conc.toFixed(2) : '—';
+  resVol.textContent = conc > 0 ? vol.toFixed(2) : '—';
+  resDose.textContent = conc > 0 ? fmt(dose) : '—';
+  refBody.innerHTML = '';
+  REF_UNITS.forEach(ru => {
+    const row = document.createElement('div');
+    row.className = 'ref-row' + (ru === u ? ' active' : '');
+    const d = conc * ru * 0.01;
+    row.innerHTML = `<span class="primary">${ru} u</span><span>${(ru*0.01).toFixed(2)} mL</span><span class="primary">${conc > 0 ? fmt(d)+' mg' : '—'}</span>`;
+    row.addEventListener('click', () => { sliderEl.value = ru; update(); });
+    refBody.appendChild(row);
+  });
+}
+
+vialEl.addEventListener('input', () => {
+  const v = parseFloat(vialEl.value);
+  activePreset = PRESETS.includes(v) ? v : null;
+  document.querySelectorAll('.preset-btn').forEach((b,i) => b.classList.toggle('active', PRESETS[i] === activePreset));
+  update();
+});
+bacEl.addEventListener('input', update);
+sliderEl.addEventListener('input', update);
+
+if ('serviceWorker' in navigator) {
+  const sw = `self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('fetch',e=>e.respondWith(caches.open('v1').then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(res=>{c.put(e.request,res.clone());return res;})))))`;
+  const blob = new Blob([sw], {type:'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob));
+}
+
+update();
+</script>
+</body>
+</html>
